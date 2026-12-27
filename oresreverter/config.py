@@ -34,6 +34,11 @@ class BotConfig:
 			raise Exception(f"Config page {self.page} does not exist.")
 
 		data = json.loads(page.get())
+		# Reset the placement on reload if the option was removed.
+		placement = data.setdefault("report_placement", "bottom")
+		if placement not in ("bottom", "top", "before_first_section"):
+			raise ValueError(f"Invalid report_placement: {placement!r}")
+
 		#override config with local parameters
 		if self.model_name is not None:
 			data["model_name"] = self.model_name

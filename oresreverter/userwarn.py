@@ -1,11 +1,29 @@
 #!/usr/bin/python3
 # -*- coding: utf-8  -*-
 
+import mwparserfromhell
 import requests
 
 import pywikibot
 from .changetrack import ChangeTracker
 from pywikibot.tools import is_ip_address
+
+
+def place_report(text: str, message: str, placement: str) -> str:
+	if not text:
+		return message
+	if placement == "top":
+		return message + "\n" + text
+	if placement == "before_first_section":
+		code = mwparserfromhell.parse(text)
+		heading = next(code.ifilter_headings(recursive=False), None)
+		if heading is not None:
+			code.insert_before(heading, message + "\n", recursive=False)
+			return str(code)
+
+	# Append when the page has no sections or bottom placement was requested.
+	separator = "" if text.endswith("\n") else "\n"
+	return text + separator + message
 
 
 class RevertedUser:
@@ -70,7 +88,7 @@ class RevertedUser:
 		pywikibot.info(description)
 		up.put(text, summary=description)
 
-	def report(self):
+	def report(self, placement: str = "bottom"):
 		print(self.tracker)
 		if not self.tracker.should_report_user(self.username):
 			pywikibot.info("A report was already made recently. Skipping.")
@@ -82,18 +100,16 @@ class RevertedUser:
 		text = ""
 		if p.exists():
 			text = p.get()
-		# TODO: fix this hardcoding
-		end_of_header = "{{Sfârșit tabel căsuțe}}"
-		text = text.replace(end_of_header, end_of_header + "\n\n" + warn_message)
+		text = place_report(text, warn_message, placement)
 		pywikibot.info(warn_message)
 		pywikibot.info(description)
 		p.put(text, summary=description, bot=False)
 
-	def warn_or_report(self, article: str):
+	def warn_or_report(self, article: str, report_placement: str = "bottom"):
 		level = 1 + self.get_last_warning_level()
 		if level >= self.block_level:
 			self.warn(self.block_level, article)
-			self.report()
+			self.report(report_placement)
 		else:
 			self.warn(level, article)
 
